@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>QueryMind — Natural Language Database Interface</title>
+
+  <!-- Google Fonts: Syne (display) + IBM Plex Mono (code/data) -->
+  <link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;800&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    /* ══════════════════════════════════════════════════════
+       DESIGN SYSTEM  —  Dark industrial + electric teal
+       ══════════════════════════════════════════════════════ */
+    :root {
+      --bg:        #0a0c0f;
+      --surface:   #111418;
+      --border:    #1e2530;
+      --border-hi: #2a3545;
+      --teal:      #00e5c3;
+      --teal-dim:  #00bfa0;
+      --amber:     #ffb74d;
+      --red:       #ff5252;
+      --text:      #e2e8f0;
+      --muted:     #64748b;
+      --code-bg:   #0d1117;
+      --font-ui:   'Inter', sans-serif;
+      --font-head: 'Syne', sans-serif;
+      --font-mono: 'IBM Plex Mono', monospace;
+      --radius:    8px;
+      --glow:      0 0 24px rgba(0,229,195,0.18);
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font-ui);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* grid noise texture overlay */
+    body::before {
+      content: '';
+      position: fixed; inset: 0;
+      background-image:
+        repeating-linear-gradient(0deg, transparent, transparent 40px, rgba(255,255,255,.012) 40px, rgba(255,255,255,.012) 41px),
+        repeating-linear-gradient(90deg, transparent, transparent 40px, rgba(255,255,255,.012) 40px, rgba(255,255,255,.012) 41px);
+      pointer-events: none; z-index: 0;
+    }
+
+    /* ── Layout ── */
+    .app { position: relative; z-index: 1; max-width: 1100px; margin: 0 auto; padding: 32px 24px 80px; }
+
+    /* ── Header ── */
+    header { margin-bottom: 48px; }
+    .logo-row { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; }
+    .logo-icon {
+      width: 40px; height: 40px;
+      background: linear-gradient(135deg, var(--teal), #007a66);
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 20px; box-shadow: var(--glow);
+    }
+    h1 { font-family: var(--font-head); font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+    h1 span { color: var(--teal); }
+    .tagline { color: var(--muted); font-size: 14px; margin-top: 4px; letter-spacing: 0.02em; }
+
+    /* ── Schema chips ── */
+    .schema-bar {
+      display: flex; gap: 10px; flex-wrap: wrap;
+      margin-bottom: 32px;
+    }
+    .chip {
+      font-family: var(--font-mono); font-size: 11px;
+      border: 1px solid var(--border-hi);
+      border-radius: 4px; padding: 4px 10px;
+      color: var(--muted);
+      background: var(--surface);
+      cursor: default;
+      transition: color .2s, border-color .2s;
+    }
+    .chip:hover { color: var(--teal); border-color: var(--teal); }
+    .chip strong { color: var(--text); }
+
+    /* ── Query Input ── */
+    .query-box {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      transition: border-color .25s, box-shadow .25s;
+      margin-bottom: 24px;
+    }
+    .query-box:focus-within {
+      border-color: var(--teal);
+      box-shadow: var(--glow);
+    }
+    .query-label {
+      display: block;
+      font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+      color: var(--teal); letter-spacing: .1em; text-transform: uppercase;
+      padding: 12px 16px 0;
+    }
+    textarea {
+      width: 100%;
+      background: transparent; border: none; outline: none;
+      color: var(--text); font-family: var(--font-ui); font-size: 16px;
+      line-height: 1.6; resize: none;
+      padding: 10px 16px 14px;
+    }
+    textarea::placeholder { color: var(--muted); }
+
+    .query-footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 12px;
+      border-top: 1px solid var(--border);
+    }
+    .examples { display: flex; gap: 8px; flex-wrap: wrap; }
+    .ex-btn {
+      font-size: 11px; font-family: var(--font-mono);
+      background: none; border: 1px solid var(--border-hi);
+      color: var(--muted); border-radius: 4px; padding: 3px 8px;
+      cursor: pointer; transition: all .2s;
+    }
+    .ex-btn:hover { color: var(--teal); border-color: var(--teal); }
+
+    .run-btn {
+      background: var(--teal); color: #000;
+      font-family: var(--font-head); font-weight: 600; font-size: 13px;
+      border: none; border-radius: 6px; padding: 8px 20px;
+      cursor: pointer; letter-spacing: .02em;
+      transition: background .2s, transform .1s;
+      display: flex; align-items: center; gap: 7px;
+    }
+    .run-btn:hover { background: #00ffd6; }
+    .run-btn:active { transform: scale(.97); }
+    .run-btn:disabled { background: var(--border-hi); color: var(--muted); cursor: not-allowed; transform: none; }
+
+    /* ── Spinner ── */
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .spinner {
+      width: 14px; height: 14px;
+      border: 2px solid transparent;
+      border-top-color: #000;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+
+    /* ── Results area ── */
+    .section-label {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 500;
+      color: var(--muted); letter-spacing: .1em; text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    /* Generated Query Panel */
+    .query-panel {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--amber);
+      border-radius: var(--radius);
+      margin-bottom: 20px;
+      overflow: hidden;
+    }
+    .query-panel-header {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .qp-label { font-family: var(--font-mono); font-size: 10px; color: var(--amber); letter-spacing: .08em; }
+    .qp-count { font-family: var(--font-mono); font-size: 11px; color: var(--teal); }
+    pre {
+      font-family: var(--font-mono); font-size: 12px; line-height: 1.6;
+      color: #a8d8c8; padding: 14px;
+      overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+    }
+
+    /* Results Table */
+    .results-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .table-scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; }
+    thead tr { background: var(--code-bg); }
+    th {
+      font-family: var(--font-mono); font-size: 11px; font-weight: 500;
+      text-transform: uppercase; letter-spacing: .07em;
+      color: var(--teal); text-align: left;
+      padding: 10px 16px; border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    td {
+      font-size: 13px; padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--text); vertical-align: top;
+    }
+    tr:last-child td { border-bottom: none; }
+    tbody tr:hover td { background: rgba(0,229,195,.04); }
+
+    .tag {
+      display: inline-block;
+      font-size: 10px; font-family: var(--font-mono);
+      border: 1px solid var(--border-hi); border-radius: 3px;
+      padding: 2px 6px; color: var(--muted); margin: 1px;
+    }
+    .bool-true  { color: var(--teal); }
+    .bool-false { color: var(--muted); }
+    .num        { color: var(--amber); font-family: var(--font-mono); }
+
+    /* Error / empty states */
+    .state-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 32px;
+      text-align: center; color: var(--muted); font-size: 14px;
+    }
+    .state-box.error { border-color: var(--red); color: var(--red); }
+    .state-box code { font-family: var(--font-mono); font-size: 12px; }
+
+    /* Initial prompt illustration */
+    .hero-prompt {
+      text-align: center; padding: 60px 20px;
+      color: var(--muted); font-size: 15px;
+    }
+    .hero-prompt .big { font-size: 48px; margin-bottom: 16px; }
+    .hero-prompt strong { color: var(--text); }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <!-- ── HEADER ── -->
+  <header>
+    <div class="logo-row">
+      <div class="logo-icon">🧠</div>
+      <h1>Query<span>Mind</span></h1>
+    </div>
+    <p class="tagline">Ask your database anything — in plain English, powered by Claude + MCP</p>
+  </header>
+
+  <!-- ── SCHEMA INFO ── -->
+  <div class="schema-bar" id="schemaBar">
+    <span class="chip">Loading collections…</span>
+  </div>
+
+  <!-- ── QUERY INPUT ── -->
+  <div class="query-box">
+    <label class="query-label" for="nlQuery">Natural Language Query</label>
+    <textarea id="nlQuery" rows="3"
+      placeholder="e.g. Show all employees in Engineering earning over $90,000"></textarea>
+    <div class="query-footer">
+      <div class="examples" id="examplesRow">
+        <!-- filled by JS -->
+      </div>
+      <button class="run-btn" id="runBtn" onclick="runQuery()">
+        <span id="btnContent">▶ Run Query</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- ── OUTPUT AREA ── -->
+  <div id="output"></div>
+
+</div>
+
+<script>
+/* ══════════════════════════════════════════════════════
+   Configuration
+   ══════════════════════════════════════════════════════ */
+const API_BASE = "http://localhost:5000/api";
+
+/* ── Example queries the user can click ── */
+const EXAMPLES = [
+  "Who are the top 5 highest paid employees?",
+  "Show me all Electronics products under $400",
+  "Which department has the highest average salary?",
+  "How many employees are currently active?",
+  "List all sales made in the North region",
+  "Show products with rating above 4.5",
+  "Which employees know Python?",
+  "Total sales amount per region",
+];
+
+/* ── Populate example chips ── */
+const examplesRow = document.getElementById("examplesRow");
+// Pick 4 random examples each page load
+const shuffled = EXAMPLES.sort(() => Math.random() - .5).slice(0, 4);
+shuffled.forEach(ex => {
+  const btn = document.createElement("button");
+  btn.className = "ex-btn";
+  btn.textContent = ex;
+  btn.onclick = () => {
+    document.getElementById("nlQuery").value = ex;
+    runQuery();
+  };
+  examplesRow.appendChild(btn);
+});
+
+/* ── Load schema info on startup ── */
+async function loadSchema() {
+  try {
+    const res  = await fetch(`${API_BASE}/tables`);
+    const data = await res.json();
+    const bar  = document.getElementById("schemaBar");
+    bar.innerHTML = Object.entries(data)
+      .map(([name, count]) =>
+        `<span class="chip"><strong>${name}</strong> · ${count} docs</span>`
+      ).join("") +
+      `<span class="chip" style="margin-left:auto; color:var(--teal); border-color:var(--teal)">🟢 connected</span>`;
+  } catch {
+    document.getElementById("schemaBar").innerHTML =
+      `<span class="chip" style="color:var(--red); border-color:var(--red)">⚠ Backend offline — start Flask on :5000</span>`;
+  }
+}
+loadSchema();
+
+/* ── Main query runner ── */
+async function runQuery() {
+  const question = document.getElementById("nlQuery").value.trim();
+  if (!question) return;
+
+  const btn     = document.getElementById("runBtn");
+  const content = document.getElementById("btnContent");
+  btn.disabled  = true;
+  content.innerHTML = `<div class="spinner"></div> Thinking…`;
+
+  const out = document.getElementById("output");
+  out.innerHTML = `<div class="state-box">⏳ Translating to SQL query… (llama3 is thinking)</div>`;
+
+  try {
+    const res  = await fetch(`${API_BASE}/query`, {
+      method:  "POST",
+      headers: {"Content-Type": "application/json"},
+      body:    JSON.stringify({ question })
+    });
+    const data = await res.json();
+
+    if (data.error) throw new Error(data.error);
+    renderResults(data);
+
+  } catch (err) {
+    out.innerHTML = `<div class="state-box error">
+      ❌ <strong>Error:</strong> ${err.message}<br/><br/>
+      <code>Make sure Flask is running: python app.py</code>
+    </div>`;
+  } finally {
+    btn.disabled  = false;
+    content.innerHTML = "▶ Run Query";
+  }
+}
+
+/* ── Enter key submits ── */
+document.getElementById("nlQuery").addEventListener("keydown", e => {
+  if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); runQuery(); }
+});
+
+/* ── Render results ── */
+function renderResults(data) {
+  const { question, sql, results, count } = data;
+
+  if (!results || results.length === 0) {
+    document.getElementById("output").innerHTML = `
+      <div class="state-box">🔍 No rows matched your query.
+        <br/><br/><span style="font-family:var(--font-mono);font-size:12px;color:var(--muted)">${escHtml(sql)}</span>
+      </div>`;
+    return;
+  }
+
+  const keys = Object.keys(results[0]);
+
+  const rows = results.map(doc => `
+    <tr>${keys.map(k => `<td>${formatCell(doc[k])}</td>`).join("")}</tr>
+  `).join("");
+
+  document.getElementById("output").innerHTML = `
+    <div class="section-label" style="margin-bottom:12px">Generated SQL Query</div>
+    <div class="query-panel">
+      <div class="query-panel-header">
+        <span class="qp-label">⚡ llama3 → MariaDB SQL</span>
+        <span class="qp-count">${count} result${count !== 1 ? "s" : ""}</span>
+      </div>
+      <pre>${escHtml(sql)}</pre>
+    </div>
+
+    <div class="section-label">Results</div>
+    <div class="results-wrap">
+      <div class="table-scroll">
+        <table>
+          <thead><tr>${keys.map(k => `<th>${k}</th>`).join("")}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+    </div>
+  `;
+}
+
+/* ── Cell formatter: arrays, booleans, numbers ── */
+function formatCell(val) {
+  if (val === null || val === undefined) return `<span style="color:var(--muted)">—</span>`;
+  if (typeof val === "boolean")
+    return `<span class="${val ? "bool-true" : "bool-false"}">${val ? "✓ yes" : "✗ no"}</span>`;
+  if (typeof val === "number")
+    return `<span class="num">${val.toLocaleString()}</span>`;
+  if (Array.isArray(val))
+    return val.map(v => `<span class="tag">${v}</span>`).join("");
+  if (typeof val === "object")
+    return `<code style="font-size:11px">${escHtml(JSON.stringify(val))}</code>`;
+  return escHtml(String(val));
+}
+
+function escHtml(s) {
+  return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+}
+</script>
+</body>
+</html>
